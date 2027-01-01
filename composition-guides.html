@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Composition guides</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+#box{position:relative;overflow:hidden;background:#111}
+video,svg{position:absolute;inset:0;width:100%;height:100%}
+video{object-fit:cover}
+nav{display:flex;gap:.5rem;overflow-x:auto;padding:.6rem;flex:none}
+button,select{flex:none;font-size:.95rem;padding:.6rem .9rem;border-radius:20px;border:1px solid #555;background:#1c1c1e;color:#fff}
+button[aria-pressed=true]{background:#38d9a9;color:#000}
+#start{position:absolute;background:#38d9a9;color:#000}
+#msg{position:absolute;bottom:.5rem;text-align:center;padding:0 1rem}
+</style>
+</head>
+<body>
+<div id="stage">
+ <div id="box"><video id="v" playsinline muted autoplay></video><svg id="g"></svg></div>
+ <button id="start">Start camera</button>
+ <div id="msg" role="status"></div>
+</div>
+<nav id="guides"></nav>
+<nav>
+ <select id="ratio" aria-label="Frame shape">
+  <option value="1.5">3:2 (X-T5)</option><option value="1.3333">4:3</option><option value="1.25">5:4</option><option value="1">1:1</option><option value="1.7778">16:9</option>
+ </select>
+ <button id="flip">Flip guide</button>
+</nav>
+<script>
+const $=id=>document.getElementById(id), PHI=1.618034;
+const NAMES=['Thirds','Golden grid','Spiral','Triangles','Diagonals','Centre','None'];
+let guide='Thirds', turn=0;
+NAMES.forEach(n=>{
+ const b=document.createElement('button');
+ b.textContent=n;b.setAttribute('aria-pressed',n===guide);
+ b.onclick=()=>{guide=n;[...$('guides').children].forEach(c=>c.setAttribute('aria-pressed',c===b));draw()};
+ $('guides').append(b);
+});
+function spiral(){
+ let x=0,y=0,w=PHI,h=1,d='';
+ for(let i=0;i<9;i++){
+  const s=Math.min(w,h);let a,b;
+  if(i%4===0){a=[x,y+s];b=[x+s,y];x+=s;w-=s}
+  else if(i%4===1){a=[x,y];b=[x+s,y+s];y+=s;h-=s}
+  else if(i%4===2){a=[x+w,y];b=[x+w-s,y+s];w-=s}
+  else{a=[x+w,y+h];b=[x,y+h-s];h-=s}
+  d+=(i?'':'M'+a)+`A${s} ${s} 0 0 1 ${b}`;
+ }
+ return d;
+}
+function draw(){
+ const W=$('box').clientWidth,H=$('box').clientHeight;
+ const L=(a,b,c,d)=>`M${a} ${b}L${c} ${d}`;
+ const grid=p=>[p,1-p].map(k=>L(k*W,0,k*W,H)+L(0,k*H,W,k*H)).join('');
+ let d='',t='';
+ if(guide==='Thirds')d=grid(1/3);
+ if(guide==='Golden grid')d=grid(1-1/PHI);
+ if(guide==='Diagonals')d=L(0,0,W,H)+L(W,0,0,H);
+ if(guide==='Centre')d=L(W/2,0,W/2,H)+L(0,H/2,W,H/2);
+ if(guide==='Triangles'){
+  const a=W*W/(W*W+H*H),b=H*H/(W*W+H*H);
+  d=L(0,0,W,H)+L(W,0,a*W,a*H)+L(0,H,b*W,b*H);
+ }
+ if(guide==='Spiral'){d=spiral();t=W>=H?`matrix(${W/PHI} 0 0 ${H} 0 0)`:`matrix(0 ${H/PHI} ${W} 0 0 0)`}
+ const sx=turn&1?-1:1, sy=turn&2?-1:1;
+ $('g').innerHTML=`<g transform="translate(${W/2} ${H/2}) scale(${sx} ${sy}) translate(${-W/2} ${-H/2})">`+
+  ['#0008" stroke-width="3','#fff" stroke-width="1.2'].map(c=>`<path d="${d}" transform="${t}" fill="none" stroke="${c}" vector-effect="non-scaling-stroke"/>`).join('')+'</g>';
+}
+function size(){
+ const s=$('stage'),W=s.clientWidth,H=s.clientHeight,long=+$('ratio').value;
+ const r=W>H?long:1/long, w=Math.min(W,H*r);
+ $('box').style.width=w+'px';$('box').style.height=w/r+'px';
+ draw();
+}
+async function start(){
+ $('msg').textContent='';
+ try{
+  $('v').srcObject?.getTracks().forEach(t=>t.stop());
+  $('v').srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920}},audio:false});
+  await $('v').play();
+  $('start').hidden=true;
+ }catch(e){
+  $('start').hidden=false;
+  $('msg').textContent='Camera not available. Open this page over HTTPS and allow camera access.';
+ }
+}
+$('start').onclick=start;
+$('ratio').onchange=size;
+$('flip').onclick=()=>{turn=(turn+1)%4;draw()};
+new ResizeObserver(size).observe($('stage'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('v').srcObject)start()});
+</script>
+</body>
+</html>
