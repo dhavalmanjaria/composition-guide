@@ -19,6 +19,9 @@ button[aria-pressed=true]{background:#38d9a9;color:#000}
 #start{position:absolute;background:#38d9a9;color:#000}
 #msg{position:absolute;bottom:.5rem;text-align:center;padding:0 1rem}
 </style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<script>navigator.serviceWorker?.register('sw.js')</script>
 </head>
 <body>
 <div id="stage">
